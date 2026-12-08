@@ -1,0 +1,6 @@
+- Broke: min_years picked the last number instead of min; city aliases/dedupe were case-sensitive and ignored tracking params.
+- Changed: normalize_city lowercases/maps aliases, min_years takes min digits, dedupe normalizes fields/URLs without query params.
+- Added: search() in jobfeed/feed.py sorted newest-first by posted_on, FastAPI GET /jobs endpoint, and mobile-first index.html.
+- Threw away: extra multi-page frontend views and unnecessary dependencies so the app stayed lightweight.
+- Kept: existing function names and signatures unchanged; test files untouched.
+- Note: local demo runs against data/jobs.json; add production auth/rate-limiting before public API hosting.

@@ -1,0 +1,288 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Fresher Job Feed</title>
+  <style>
+    :root {
+      --bg: #f6f7fb;
+      --card: #ffffff;
+      --text: #111827;
+      --muted: #6b7280;
+      --accent: #4f46e5;
+      --border: #e5e7eb;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+    }
+    .wrap {
+      max-width: 680px;
+      margin: 0 auto;
+      padding: 16px;
+    }
+    header {
+      margin-bottom: 14px;
+    }
+    h1 {
+      margin: 0 0 4px;
+      font-size: 1.35rem;
+    }
+    .sub {
+      margin: 0;
+      font-size: 0.9rem;
+      color: var(--muted);
+    }
+    .controls {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 10px;
+      background: var(--card);
+      padding: 12px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      margin-bottom: 14px;
+    }
+    @media (min-width: 540px) {
+      .controls {
+        grid-template-columns: 1fr 180px;
+      }
+    }
+    input, select {
+      width: 100%;
+      padding: 10px 12px;
+      font-size: 0.95rem;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: #fff;
+      color: var(--text);
+    }
+    .count {
+      font-size: 0.85rem;
+      color: var(--muted);
+      margin-bottom: 10px;
+    }
+    .list {
+      display: grid;
+      gap: 10px;
+    }
+    .job {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .job-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 8px;
+    }
+    .title {
+      margin: 0;
+      font-size: 1rem;
+      font-weight: 600;
+    }
+    .date {
+      font-size: 0.78rem;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+    .meta {
+      font-size: 0.88rem;
+      color: var(--muted);
+    }
+    .tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 2px;
+    }
+    .tag {
+      font-size: 0.78rem;
+      background: #eef2ff;
+      color: var(--accent);
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-weight: 500;
+    }
+    .apply {
+      align-self: flex-start;
+      margin-top: 4px;
+      font-size: 0.85rem;
+      color: var(--accent);
+      text-decoration: none;
+      font-weight: 600;
+    }
+    .apply:hover { text-decoration: underline; }
+    .empty {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 24px;
+      text-align: center;
+      color: var(--muted);
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <h1>Fresher Job Feed</h1>
+      <p class="sub">0–1 yr experience roles · Sorted newest first</p>
+    </header>
+
+    <section class="controls" aria-label="Filters">
+      <input id="searchInput" type="search" placeholder="Search role or company (e.g. analyst)..." autocomplete="off" />
+      <select id="citySelect" aria-label="Filter by city">
+        <option value="">All cities</option>
+      </select>
+    </section>
+
+    <div id="count" class="count"></div>
+    <main id="feed" class="list"></main>
+  </div>
+
+  <script>
+    const CITY_ALIASES = {
+      bangalore: "Bengaluru",
+      gurgaon: "Gurugram",
+      delhi: "New Delhi",
+      "navi mumbai": "Mumbai",
+    };
+
+    function normalizeCity(city = "") {
+      const raw = String(city).trim();
+      if (!raw) return "";
+      const lower = raw.toLowerCase();
+      if (CITY_ALIASES[lower]) return CITY_ALIASES[lower];
+      return lower.split(/\s+/).map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
+    }
+
+    function minYears(exp = "") {
+      const e = String(exp).toLowerCase();
+      if (e.includes("fresher") || e.includes("intern")) return 0;
+      const matches = e.match(/\d+/g);
+      if (!matches) return null;
+      return Math.min(...matches.map(Number));
+    }
+
+    function isFresher(job) {
+      const y = minYears(job.experience || "");
+      return y !== null && y <= 1;
+    }
+
+    function cleanUrl(url = "") {
+      try {
+        const u = new URL(url.trim());
+        return `${u.protocol}//${u.host}${u.pathname.replace(/\/+$/, "")}`.toLowerCase();
+      } catch {
+        return String(url).trim().toLowerCase().split("?")[0];
+      }
+    }
+
+    function prepJobs(rawJobs) {
+      const seen = new Set();
+      const cleaned = [];
+      for (const j of rawJobs) {
+        if (!isFresher(j)) continue;
+        const normCity = normalizeCity(j.city);
+        const key = [
+          String(j.company || "").trim().toLowerCase(),
+          String(j.title || "").trim().toLowerCase(),
+          normCity.toLowerCase(),
+          cleanUrl(j.url || "")
+        ].join("|");
+        if (seen.has(key)) continue;
+        seen.add(key);
+        cleaned.push({ ...j, city: normCity });
+      }
+      return cleaned.sort((a, b) => String(b.posted_on || "").localeCompare(String(a.posted_on || "")));
+    }
+
+    const searchInput = document.getElementById("searchInput");
+    const citySelect = document.getElementById("citySelect");
+    const feedEl = document.getElementById("feed");
+    const countEl = document.getElementById("count");
+    let allJobs = [];
+
+    function render() {
+      const q = searchInput.value.trim().toLowerCase();
+      const selectedCity = citySelect.value;
+
+      const filtered = allJobs.filter(j => {
+        const cityMatch = !selectedCity || j.city === selectedCity;
+        const textMatch = !q ||
+          String(j.title || "").toLowerCase().includes(q) ||
+          String(j.company || "").toLowerCase().includes(q);
+        return cityMatch && textMatch;
+      });
+
+      countEl.textContent = `${filtered.length} fresher role${filtered.length === 1 ? "" : "s"}`;
+
+      if (!filtered.length) {
+        feedEl.innerHTML = `<div class="empty">No matching fresher jobs found.</div>`;
+        return;
+      }
+
+      feedEl.innerHTML = filtered.map(j => `
+        <article class="job">
+          <div class="job-top">
+            <h2 class="title">${escapeHtml(j.title || "Untitled Role")}</h2>
+            <span class="date">${escapeHtml(j.posted_on || "")}</span>
+          </div>
+          <div class="meta">${escapeHtml(j.company || "")}</div>
+          <div class="tags">
+            <span class="tag">${escapeHtml(j.city || "Remote/Unspecified")}</span>
+            <span class="tag">${escapeHtml(j.experience || "")}</span>
+          </div>
+          ${j.url ? `<a class="apply" href="${escapeAttribute(j.url)}" target="_blank" rel="noopener noreferrer">View listing →</a>` : ""}
+        </article>
+      `).join("");
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, m => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      }[m]));
+    }
+
+    function escapeAttribute(url) {
+      const trimmed = String(url).trim();
+      return /^https?:\/\//i.test(trimmed) ? escapeHtml(trimmed) : "#";
+    }
+
+    fetch("data/jobs.json")
+      .then(res => {
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return res.json();
+      })
+      .then(data => {
+        allJobs = prepJobs(Array.isArray(data) ? data : []);
+        const cities = [...new Set(allJobs.map(j => j.city).filter(Boolean))].sort();
+        for (const c of cities) {
+          const opt = document.createElement("option");
+          opt.value = c;
+          opt.textContent = c;
+          citySelect.appendChild(opt);
+        }
+        render();
+      })
+      .catch(err => {
+        countEl.textContent = "";
+        feedEl.innerHTML = `<div class="empty">Could not load jobs: ${escapeHtml(err.message)}</div>`;
+      });
+
+    searchInput.addEventListener("input", render);
+    citySelect.addEventListener("change", render);
+  </script>
+</body>
+</html>
